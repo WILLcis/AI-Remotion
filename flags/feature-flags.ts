@@ -41,6 +41,8 @@ export const FLAGS = {
   VIDEO_PUBLISH_RPA: 'video_publish_rpa',
   VIDEO_HOTSPOT: 'video_hotspot',
   VIDEO_HOTSPOT_CRAWLER: 'video_hotspot_crawler',
+  ARTICLE: 'article',
+  ARTICLE_WEIXIN_MP: 'article_weixin_mp',
 } as const;
 
 export type FlagKey = (typeof FLAGS)[keyof typeof FLAGS];
@@ -69,6 +71,8 @@ const FLAG_DEFAULTS: Record<FlagKey, boolean> = {
   [FLAGS.VIDEO_PUBLISH_RPA]: false,
   [FLAGS.VIDEO_HOTSPOT]: false,
   [FLAGS.VIDEO_HOTSPOT_CRAWLER]: false,
+  [FLAGS.ARTICLE]: false,
+  [FLAGS.ARTICLE_WEIXIN_MP]: false,
 };
 
 // ============================================================================

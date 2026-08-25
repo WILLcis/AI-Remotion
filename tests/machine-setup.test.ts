@@ -181,4 +181,22 @@ describe("machine setup", () => {
       "identity_files",
     );
   });
+
+  it("asks for Weixin MP credentials only when the draft flag is on", async () => {
+    const cwd = tempRepo();
+    writeFileSync(
+      path.join(cwd, ".env.local"),
+      [
+        "AI_REMOTION_LLM_PROVIDER=deterministic",
+        'FLAG_article_weixin_mp={"enabled":true}',
+      ].join("\n"),
+    );
+    const report = await runMachineSetup(readyDeps(cwd));
+    expect(report.status).toBe("needs_human");
+    expect(report.human_blockers.map((item) => item.id)).toContain(
+      "weixin_mp_credentials",
+    );
+    const ask = report.human_blockers.find((item) => item.id === "weixin_mp_credentials")?.ask ?? "";
+    expect(ask).not.toMatch(/FLAG_|curl |npm run/);
+  });
 });

@@ -563,6 +563,7 @@ describe("video agent platform", () => {
   it("keeps dev and prod kill-switch keys in parity", () => {
     const dev = readProjectFile("config/.env.dev.example");
     const prod = readProjectFile("config/.env.prod.example");
+    const local = readProjectFile("config/.env.local.example");
 
     expect(dev).toContain('FLAG_video_agent_platform={"enabled":false}');
     expect(prod).toContain('FLAG_video_agent_platform={"enabled":false}');
@@ -570,5 +571,11 @@ describe("video agent platform", () => {
     expect(prod).toContain('FLAG_video_hotspot={"enabled":false}');
     expect(dev).toContain('FLAG_video_hotspot_crawler={"enabled":false}');
     expect(prod).toContain('FLAG_video_hotspot_crawler={"enabled":false}');
+    expect(dev).toContain('FLAG_article={"enabled":false}');
+    expect(prod).toContain('FLAG_article={"enabled":false}');
+    expect(local).toContain('FLAG_article={"enabled":false}');
+    expect(dev).toContain('FLAG_article_weixin_mp={"enabled":false}');
+    expect(prod).toContain('FLAG_article_weixin_mp={"enabled":false}');
+    expect(local).toContain('FLAG_article_weixin_mp={"enabled":false}');
   });
 });

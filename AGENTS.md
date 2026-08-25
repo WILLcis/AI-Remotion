@@ -38,6 +38,8 @@ https://github.com/WILLcis/AI--First-Coding-Loop-Codex
 
 图文讲解（非出镜口播）才问 `generation.service`：`remotion` | `hyperframes` | `heygen` | `dreamina`。禁止把「我的形象口播」理解成必须先调研 HeyGen。
 
+问「写公众号 / 写文章 / 配图发公众号」时：走 [`docs/WEIXIN_MP_ARTICLE.md`](docs/WEIXIN_MP_ARTICLE.md)，**不问** `generation.service`。配图未说明就问一句：即梦生成，还是用本地图。「用即梦配图」只批准配图付费，不等于写入草稿。「批准发布到公众号」或「写入草稿箱」才跑 `npm run article -- draft --i-approve-draft`。`drafted` 不是已群发。
+
 读清单时记住：
 
 - **默认不许改仓库代码。** 出片 / 热点 / 发布 Agent 只跑 CLI、写 Job 与产物（`state/jobs/`、`videos/`、`episodes/` 产物、`state/publish/` 运行态）。不要改 `src/`、`tests/`、`flags/`、`package.json`、文档或本文件。只有人**当次明确说**「改代码 / 修 bug / 实现某某」才允许动源码。读写码纪律不等于授权改代码。
@@ -46,6 +48,7 @@ https://github.com/WILLcis/AI--First-Coding-Loop-Codex
 - 选定 `dreamina`：不要再要 storyboard / 付费 / 发布批准；仍要开 kill-switch flags。这只写 Pack（和可选的抖音 API），**不等于**批准 RPA。
 - 即梦切号：一次只登录一个账号。用 `npm run media:dreamina -- whoami` / `login --account <alias>` / `switch --account <alias>` / `logout`，不要让人敲 `dreamina login`（会复用当前 OAuth 并把错号贴到别名上）。别名绑定 `user_id`：`login --account <新别名>` 登记当前号；`switch` 必须登上该别名已绑定的号，对不上就 `relogin`，扫错不会覆盖绑定。`dreamina session` 是任务会话，不是用户账号。设备码（`verification_uri` / `user_code`）原样转给人，等命令结束再报成功或失败。扫码必须是**高级及以上会员**，否则 CLI 无权限。别名只在本机 `state/dreamina/accounts.json`（不入库）。细节 [`docs/DREAMINA.md`](docs/DREAMINA.md)。
 - 自动点「发表/发布」：当次「批准RPA」+ `docs/VIDEO_PUBLISH.md`。`packed` 不是已发布。
+- 公众号图文：当次「批准发布到公众号」+ `docs/WEIXIN_MP_ARTICLE.md`。`drafted` 不是已群发。即梦配图不等于写入草稿。
 - 抖音 live 默认关；不要申请小程序。
 - 不要编造新闻。不要提交 `.env.local`、MP4、封面、`state/publish/`。
 - HeyGen：仅当人点名 HeyGen 时走 skills / CLI，禁止 raw `curl` 编造 v1/v2。口播形象需求不要打开 HeyGen 当第一步。
@@ -118,6 +121,7 @@ flags/                Harness feature-flag facade
 prompts/              AI review and architect-task prompts
 scripts/              Harness automation and local review scripts
 src/hotspot/          Hotspot digest: crawl, LLM polish, Dreamina cover
+src/article/          Weixin MP articles: compose, images, draft/add
 src/publish/          Multi-platform publish (Douyin API + Weixin/XHS packs + optional Chrome RPA)
 src/setup/            First-run doctor for agents (`npm run setup`)
 src/remotion/         Remotion root, templates, scene components, themes
@@ -126,6 +130,7 @@ state/                Append-only agent/harness memory and orchestration state
 tests/                Unit and integration tests
 tools/                Harness installation and verification helpers
 videos/               Non-episode video jobs (generated MP4s are gitignored)
+articles/             Weixin MP article artifacts (images/html gitignored)
 ```
 
 Episode artifacts live in `episodes/<episode-id>/`:
@@ -195,6 +200,7 @@ npm run video:route -- --job tests/fixtures/video-jobs/product-promo.yaml
 npm run video:publish -- --help
 npm run video:hotspot -- --help
 npm run hotspot:watch -- --help
+npm run article -- --help
 npm run validate:sample
 npm test
 npm run render:sample
@@ -239,12 +245,13 @@ Do not regenerate unrelated episode files during revisions.
 - Do not scrape or embed unlicensed media.
 - Do not clone a real person's voice without explicit rights.
 - Do not auto-publish videos without an explicit current-session approval and an enabled publish feature flag. Exception: selecting `generation.service=dreamina` is that consent; still require publish flags. Remotion / HyperFrames / HeyGen still need `批准发布` + `--i-approve-publish`. Weixin/XHS **browser RPA** is a separate dual gate: `FLAG_video_publish_rpa` (default off) **and** current-session `批准RPA` / `--i-accept-rpa-risk`. Dreamina does not imply RPA. Kill: `FLAG_video_publish_rpa={"enabled":false}`. RPA uses installed Google Chrome + a persistent profile (`state/publish/rpa-profile/`, not Incognito); wait for 发表成功/发布成功 before closing; daytime 10:00–20:00, max 30 posts/day, 90 min spacing (2–5 min for the same clip on the other platform). Design: `docs/MULTI_PLATFORM_PUBLISH_DESIGN.md` (BIOS `YES-2498`); P0 implementation `YES-2520`.
+- Weixin MP articles (`docs/WEIXIN_MP_ARTICLE.md`): write Markdown locally; images from Dreamina `text2image` (no on-image text) or user files; official `draft/add` only after current-session `批准发布到公众号` / `--i-approve-draft`. `drafted` is not a follower broadcast. Kill: `FLAG_article={"enabled":false}`. Never `freepublish/submit`. Never MP-admin RPA.
 - Hotspot digest (`docs/VIDEO_HOTSPOT.md`): topic + `human-vo` / `digital-human` + now or schedule. Copy is LLM-polished and TNS-softened (including a 2–4 character cover keyword and two short cover lines). `human-vo` is copy only. `digital-human` defaults to the creator-authorized identity in `config/hotspot-identity.json` (face from `episodes/res/img/dh1.jpg`, timbre from `episodes/res/audio/dg1.wav`, look locked from `episodes/res/img/dh1-cover.png` / approved clip `videos/hotspot-20260816-identity-v4`). Cover via `image2image` from that approved still (no Dreamina text; fall back to face-only if the still is missing), local exact-glyph overlay for the keyword and two yellow lines, then `seedance2.0mini` `multimodal2video` with `@Image 1` = cover first frame, `@Image 2` = face only, `@Audio 1` = timbre only; the spoken script goes in `{dialogue}` for lip-sync and captions are burned locally from that same copy. Agent one-off (no schedule) uses the same pipeline via `media:dreamina talking-head`; never `text2video` or face-only `multimodal2video`. `--photo` + `--audio` override as a pair and skip the approved cover. One clip TNS failure must not stop the rest; report which clip failed. Resident RSS crawler: `npm run hotspot:watch` behind `FLAG_video_hotspot_crawler`. Do not invent headlines. Dreamina login is one active account at a time: `media:dreamina switch --account <alias>` (高级+ CLI membership); never raw `dreamina login`.
 - Douyin live API (`docs/VIDEO_PUBLISH.md`) needs a **正式网站应用** + scope `video.create.bind` (not a mini-program, not a personal Open Platform signup). Keep `FLAG_video_publish_douyin` off until that exists; `--platform all` then skips Douyin and writes Weixin/XHS packs only.
 - Do not present AI-generated factual claims as verified facts.
 - Mark uncertain claims for manual review.
 - Ask before adding paid APIs, cloud rendering, online asset scraping, a database, or auto-publishing.
-- Operator agents (video, hotspot, publish, RPA) must not rewrite application code, tests, flags, or docs. Allowed writes: Job YAML under `state/jobs/`, episode/video artifacts, publish packs, setup-created `.env.local`. Source edits require an explicit current-session ask to change the repository.
+- Operator agents (video, hotspot, publish, RPA, article) must not rewrite application code, tests, flags, or docs. Allowed writes: Job YAML under `state/jobs/`, episode/video/article artifacts, publish packs, Weixin MP draft ids under `articles/*/weixin/`, setup-created `.env.local`. Source edits require an explicit current-session ask to change the repository.
 
 ## Feature Flags
 

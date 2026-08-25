@@ -2,7 +2,7 @@ import { execFile, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { loadRuntimeConfig } from "../config/runtimeConfig";
+import { loadRuntimeConfig, parseEnvText } from "../config/runtimeConfig";
 import {
   DEFAULT_HOTSPOT_AUDIO_REL,
   DEFAULT_HOTSPOT_PHOTO_REL,
@@ -411,6 +411,30 @@ export const runMachineSetup = async (
     humanBlockers.push({
       id: "identity_files",
       ask: "默认数字人形象文件缺失。请把授权过的人脸照片和音色音频放回项目后，对 Agent 说「继续」。",
+    });
+  }
+
+  const fileEnv =
+    deps.exists(envLocal)
+      ? parseEnvText(readFileSync(envLocal, "utf8"))
+      : {};
+  const mergedEnv = { ...fileEnv, ...deps.env };
+  const mpFlagRaw = mergedEnv.FLAG_article_weixin_mp ?? "";
+  let mpDraftEnabled = false;
+  if (mpFlagRaw.trim()) {
+    try {
+      const parsed = JSON.parse(mpFlagRaw) as { enabled?: boolean };
+      mpDraftEnabled = parsed.enabled === true;
+    } catch {
+      mpDraftEnabled = false;
+    }
+  }
+  const mpAppId = (mergedEnv.AI_REMOTION_WEIXIN_MP_APP_ID ?? "").trim();
+  const mpAppSecret = (mergedEnv.AI_REMOTION_WEIXIN_MP_APP_SECRET ?? "").trim();
+  if (mpDraftEnabled && (!mpAppId || !mpAppSecret)) {
+    humanBlockers.push({
+      id: "weixin_mp_credentials",
+      ask: "要把文章写进微信公众号草稿箱，请把公众号 AppID 和 AppSecret 发给我。我会只写进这台电脑的本地环境文件。后台还要把这台电脑的公网 IP 加进 IP 白名单。未认证的个人订阅号往往没有草稿接口。",
     });
   }
 

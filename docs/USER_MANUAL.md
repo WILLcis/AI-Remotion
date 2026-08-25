@@ -301,7 +301,7 @@ Agent 应该遵守：
 
 - 浏览器产品 UI。
 - 云渲染、队列、对象存储。
-- 无人值守群发；未授权的视频号 / 小红书 RPA（须 `FLAG_video_publish_rpa` + 当次「批准RPA」）；抖音小程序发片。
+- 无人值守群发；未授权的视频号 / 小红书 RPA（须 `FLAG_video_publish_rpa` + 当次「批准RPA」）；抖音小程序发片；公众号自动群发（只写草稿箱）。
 - 抓取未授权素材。
 - 克隆真人声音。
 - 把 AI 生成的事实性内容当作已验证事实。
@@ -468,12 +468,28 @@ FLAG_video_publish_xiaohongshu='{"enabled":true}' \
 
 尚未实现：OAuth 换票 CLI、>128MB 分片上传、`cover_tsp`、作品审核状态查询、发前时长/体积校验。定时发布是本地队列 + `--due`。
 
-## 15. 交付检查清单
+## 15. 微信公众号图文（草稿箱）
+
+和短视频发布分开。Agent 可写 Markdown 文章，配图来自即梦或本地文件，再用官方 API 写入**草稿箱**。不自动群发。对人说「批准发布到公众号」后 Agent 才加 `--i-approve-draft`。详情：[`WEIXIN_MP_ARTICLE.md`](./WEIXIN_MP_ARTICLE.md)。
+
+```bash
+FLAG_article='{"enabled":true}' \
+  npm run article -- compose --brief articles/<id>/brief.yaml --out articles/<id>
+FLAG_article='{"enabled":true}' \
+  npm run article -- build --dir articles/<id>
+FLAG_article='{"enabled":true}' \
+FLAG_article_weixin_mp='{"enabled":true}' \
+  npm run article -- draft --dir articles/<id> --i-approve-draft
+```
+
+
+## 16. 交付检查清单
 
 1. `cp config/.env.local.example .env.local`，填密钥，不要提交 `.env.local`。
 2. `npm install` 后 `npm run config:check`（不应打印密钥）。
 3. `npm run check`。
 4. 即梦：`dreamina login` + `FLAG_dreamina_media` + `npm run media:dreamina -- credit`。
 5. 热点/发布：只在当次任务打开对应 `FLAG_video_*`。
-6. 生成的 MP4 / 封面 PNG / `state/publish/` 不入库。
+6. 公众号草稿：`FLAG_article` + `FLAG_article_weixin_mp`；对人说「批准发布到公众号」才写入草稿箱。
+7. 生成的 MP4 / 封面 PNG / `state/publish/` / `articles/*/images` 不入库。
 

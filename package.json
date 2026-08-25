@@ -42,6 +42,7 @@
     "video:publish": "tsx src/cli/publishVideo.ts",
     "video:hotspot": "tsx src/cli/runHotspot.ts",
     "hotspot:watch": "tsx src/cli/runHotspot.ts --watch",
+    "article": "tsx src/cli/runArticle.ts",
     "render:sample": "remotion render src/remotion/index.ts ExplainerVideo episodes/sample/out/final.mp4 --props=episodes/sample/render-plan.json"
   },
   "sideEffects": [

@@ -52,6 +52,9 @@ state/*.jsonl
 state/publish/
 state/hotspot/
 state/dreamina/
+state/article/
+articles/*/images/
+articles/*/weixin/
 config/hotspot-crawler.local.json
 claude-review-*.md
 __pycache__/
