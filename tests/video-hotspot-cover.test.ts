@@ -32,16 +32,12 @@ describe("hotspot Dreamina cover", () => {
   it("builds a 9:16 cover prompt with a short keyword and two yellow lines", () => {
     const prompt = buildDreaminaCoverPrompt(clip);
     expect(prompt).toMatch(/9:16/);
-    expect(prompt).toContain("监管");
-    expect(prompt).toContain("8月20日");
-    expect(prompt).toContain("CFTC开会谈加密");
-    expect(prompt).not.toContain("加密货币要迎来大监管？");
+    expect(prompt).toContain("这是竖版9:16短视频封面静帧");
     expect(prompt).toMatch(/封面/);
     expect(prompt).toMatch(/口型匹配/);
-    expect(prompt).toMatch(/金色书法|黄字/);
-    expect(prompt).toMatch(/黑描边/);
-    expect(prompt).toMatch(/无半透明底条/);
-    expect(prompt).toMatch(/恰好两行/);
+    expect(prompt).toMatch(/禁止任何汉字/);
+    expect(prompt).toMatch(/本地按原文叠字/);
+    expect(prompt).not.toMatch(/金色书法/);
     expect(prompt).not.toMatch(/ffmpeg/i);
   });
 
@@ -80,6 +76,46 @@ describe("hotspot Dreamina cover", () => {
     expect(image2imagePrompt).toMatch(/正装|西装/);
     expect(image2imagePrompt).toMatch(/美颜|年轻|禁止沧桑/);
     expect(buildDreaminaCoverPrompt(clip, { identityFromPhoto: true })).toMatch(/人脸/);
+  });
+
+  it("locks a new cover to the approved still and only replaces overlay text", async () => {
+    const dir = tempDir();
+    mkdirSync(dir, { recursive: true });
+    const photoPath = path.join(dir, "dh1.jpg");
+    const approvedCoverPath = path.join(dir, "dh1-cover.png");
+    writeFileSync(photoPath, "jpg");
+    writeFileSync(approvedCoverPath, "png");
+    let image2imagePrompt = "";
+    await generateDreaminaCover({
+      clip,
+      downloadDir: dir,
+      approvePaid: true,
+      photoPath,
+      approvedCoverPath,
+      text2image: async () => {
+        throw new Error("text2image should not run when locking an approved cover");
+      },
+      image2image: async (input) => {
+        image2imagePrompt = input.prompt;
+        expect(input.imagePaths).toEqual([approvedCoverPath]);
+        return {
+          code: 0,
+          stdout: '{"submit_id":"lock-submit","gen_status":"querying"}',
+          stderr: "",
+        };
+      },
+      queryResult: async ({ downloadDir }) => {
+        writeFileSync(path.join(downloadDir, "lock-submit_image_1.png"), "png");
+        return { code: 0, stdout: '{"gen_status":"success"}', stderr: "" };
+      },
+    });
+    expect(image2imagePrompt).toMatch(/已过审的人物形象静帧/);
+    expect(image2imagePrompt).toMatch(/去掉已有封面字/);
+    expect(image2imagePrompt).not.toContain("监管");
+    expect(image2imagePrompt).not.toMatch(/输入照片只复制人脸/);
+    expect(
+      buildDreaminaCoverPrompt(clip, { identityFromApprovedCover: true }),
+    ).toMatch(/已过审的人物形象静帧/);
   });
 
   it("downloads the Dreamina still via text2image then query_result", async () => {

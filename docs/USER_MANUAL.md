@@ -368,7 +368,7 @@ FLAG_dreamina_media='{"enabled":true}' npm run media:dreamina -- check
 FLAG_dreamina_media='{"enabled":true}' npm run media:dreamina -- credit
 ```
 
-数字人封面走即梦（9:16，顶部金色书法关键词 + 下方两行黄字黑边）。默认身份见 `config/hotspot-identity.json`：只复制人脸，其余形象按脚本；成片 `seedance2.0mini` 全能参考，`@Image 1` 封面第一帧、`@Image 2` 只锁脸、音频只当音色，口播写在 `{对白}` 里并对口型。`--photo` + `--audio` 可成对覆盖。提示词必须含口型匹配和画面正下方的中英字幕，不要本地烧录字幕。
+数字人封面走即梦无字静帧（9:16），封面关键词用金色行楷、下方两行黄字黑边由本地按原文叠上。默认身份见 `config/hotspot-identity.json`：新封面从过审静帧 `dh1-cover.png` 锁造型，脸来自身份照；成片 `seedance2.0mini` 全能参考，`@Image 1` 封面第一帧并锁服装发型、`@Image 2` 只锁脸、音频只当音色，口播写在 `{对白}` 里并对口型。`--photo` + `--audio` 可成对覆盖。即梦禁止烧录字幕；口播字幕按原文本地叠字，避免错字别字。
 
 ## 13. 热点口播（交付）
 

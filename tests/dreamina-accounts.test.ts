@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertDreaminaAccountAlias,
   assertRequestedDreaminaAccount,
+  findDreaminaAccount,
   loadDreaminaAccounts,
   loginDreaminaAccount,
   logoutDreaminaAccount,
@@ -86,19 +87,19 @@ describe("dreamina account registry", () => {
     expect(calls).toEqual([["user_credit"]]);
   });
 
-  it("logs out the current account then logs in the requested alias", async () => {
+  it("binds a new alias to the live session without logging out", async () => {
     const cwd = tempCwd();
     rememberDreaminaAccount({ alias: "main", userId: "1", cwd });
     const calls: string[][] = [];
     const result = await loginDreaminaAccount({
-      alias: "backup",
+      alias: "alt",
       cwd,
       options: {
         run: async (_bin, args) => {
           calls.push(args);
           return {
             code: 0,
-            stdout: '{"user_id":"2","total_credit":40}',
+            stdout: '{"user_id":"1","total_credit":40}',
             stderr: "",
           };
         },
@@ -106,15 +107,89 @@ describe("dreamina account registry", () => {
     });
     expect(result).toMatchObject({
       ok: true,
-      account: "backup",
-      user_id: "2",
-      credit: 40,
+      account: "alt",
+      user_id: "1",
+      reused: true,
+    });
+    expect(calls).toEqual([["user_credit"]]);
+    const store = loadDreaminaAccounts(cwd);
+    expect(store.current).toBe("alt");
+    expect(findDreaminaAccount(store, "main")?.user_id).toBe("1");
+  });
+
+  it("relogs in when the live user_id does not match the alias binding", async () => {
+    const cwd = tempCwd();
+    rememberDreaminaAccount({
+      alias: "main",
+      userId: "4069738233206040",
+      credit: 1532,
+      cwd,
+    });
+    const calls: string[][] = [];
+    let credits = 0;
+    const result = await loginDreaminaAccount({
+      alias: "main",
+      cwd,
+      options: {
+        run: async (_bin, args) => {
+          calls.push(args);
+          if (args[0] === "user_credit") {
+            credits += 1;
+            if (credits === 1) {
+              return {
+                code: 0,
+                stdout: '{"user_id":"480934959777803","total_credit":6220}',
+                stderr: "",
+              };
+            }
+            return {
+              code: 0,
+              stdout: '{"user_id":"4069738233206040","total_credit":1532}',
+              stderr: "",
+            };
+          }
+          return { code: 0, stdout: "ok", stderr: "" };
+        },
+      },
+    });
+    expect(result).toMatchObject({
+      account: "main",
+      user_id: "4069738233206040",
       reused: false,
     });
-    expect(calls[0]).toEqual(["logout"]);
-    expect(calls[1]).toEqual(["login"]);
-    expect(calls[2]).toEqual(["user_credit"]);
-    expect(loadDreaminaAccounts(cwd).current).toBe("backup");
+    expect(calls.map((args) => args[0])).toEqual(["user_credit", "logout", "relogin", "user_credit"]);
+    expect(findDreaminaAccount(loadDreaminaAccounts(cwd), "main")?.user_id).toBe(
+      "4069738233206040",
+    );
+  });
+
+  it("does not overwrite an alias when the scanned user_id is wrong", async () => {
+    const cwd = tempCwd();
+    rememberDreaminaAccount({
+      alias: "main",
+      userId: "4069738233206040",
+      credit: 1532,
+      cwd,
+    });
+    await expect(
+      loginDreaminaAccount({
+        alias: "main",
+        cwd,
+        options: {
+          run: async (_bin, args) => ({
+            code: 0,
+            stdout:
+              args[0] === "user_credit"
+                ? '{"user_id":"480934959777803","total_credit":6220}'
+                : "ok",
+            stderr: "",
+          }),
+        },
+      }),
+    ).rejects.toThrow(/bound to user_id 4069738233206040/);
+    expect(findDreaminaAccount(loadDreaminaAccounts(cwd), "main")?.user_id).toBe(
+      "4069738233206040",
+    );
   });
 
   it("clears current after logout", async () => {

@@ -22,6 +22,11 @@ const clip = {
   sources: [{ title: "meeting", summary: "A meeting." }],
 };
 
+const passthroughGlyphs = {
+  overlayCover: async ({ imagePath }: { imagePath: string }) => imagePath,
+  burnCaptions: async ({ videoPath }: { videoPath: string }) => videoPath,
+};
+
 describe("hotspot digital-human clip generation", () => {
   it("detects Dreamina TNS failures", () => {
     expect(isDreaminaTnsFailure('{"msg":"TNS not pass"}')).toBe(true);
@@ -37,6 +42,7 @@ describe("hotspot digital-human clip generation", () => {
     const prompts: string[] = [];
     const result = await generateDigitalHumanClip({
       clip,
+      ...passthroughGlyphs,
       downloadDir: dir,
       approvePaid: true,
       cover: async () => coverPath,
@@ -45,7 +51,7 @@ describe("hotspot digital-human clip generation", () => {
         expect(input.imagePath).toBe(coverPath);
         expect(input.prompt).toContain(clip.spoken);
         expect(input.prompt).toMatch(/口型匹配/);
-        expect(input.prompt).toMatch(/字幕/);
+        expect(input.prompt).toMatch(/禁止出字幕/);
         expect(input.prompt).toMatch(/第一帧/);
         return { code: 0, stdout: '{"submit_id":"i2v-1"}', stderr: "" };
       },
@@ -71,6 +77,7 @@ describe("hotspot digital-human clip generation", () => {
     let usedMultimodal = false;
     const result = await generateDigitalHumanClip({
       clip,
+      ...passthroughGlyphs,
       downloadDir: dir,
       approvePaid: true,
       photoPath,
@@ -105,7 +112,7 @@ describe("hotspot digital-human clip generation", () => {
         expect(input.prompt).toMatch(/人脸/);
         expect(input.prompt).toMatch(/正装|西装/);
         expect(input.prompt).toMatch(/年轻|禁止沧桑|美颜/);
-        expect(input.prompt).toMatch(/正下方/);
+        expect(input.prompt).toMatch(/禁止出字幕/);
         return { code: 0, stdout: '{"submit_id":"id-1"}', stderr: "" };
       },
       image2video: async () => {
@@ -121,6 +128,52 @@ describe("hotspot digital-human clip generation", () => {
     expect(result.video_path).toBe(path.join(dir, "raw.mp4"));
   });
 
+  it("forwards the approved cover lock to image2image and still defaults to seedance2.0mini", async () => {
+    const dir = tempDir();
+    mkdirSync(dir, { recursive: true });
+    const photoPath = path.join(dir, "dh1.jpg");
+    const approvedCoverPath = path.join(dir, "dh1-cover.png");
+    const coverPath = path.join(dir, "cover.png");
+    const audioPath = path.join(dir, "dg1.wav");
+    writeFileSync(photoPath, "jpg");
+    writeFileSync(approvedCoverPath, "png");
+    writeFileSync(coverPath, "png");
+    writeFileSync(audioPath, "wav");
+    let modelVersion: string | undefined;
+    await generateDigitalHumanClip({
+      clip,
+      ...passthroughGlyphs,
+      downloadDir: dir,
+      approvePaid: true,
+      photoPath,
+      audioPath,
+      approvedCoverPath,
+      cover: async (input) => {
+        expect(input.approvedCoverPath).toBe(approvedCoverPath);
+        expect(input.photoPath).toBe(photoPath);
+        return coverPath;
+      },
+      prepareAudio: async (input) => {
+        writeFileSync(input.outputWav, "wav");
+        return { durationSeconds: 8, outputPath: input.outputWav };
+      },
+      multimodal: async (input) => {
+        modelVersion = input.modelVersion;
+        expect(input.imagePaths).toEqual([coverPath, photoPath]);
+        expect(input.modelVersion).toBe("seedance2.0mini");
+        return { code: 0, stdout: '{"submit_id":"lock-1"}', stderr: "" };
+      },
+      image2video: async () => {
+        throw new Error("image2video should not run when photo+audio are set");
+      },
+      queryResult: async ({ downloadDir }) => {
+        writeFileSync(path.join(downloadDir, "raw.mp4"), "mp4");
+        return { code: 0, stdout: "", stderr: "" };
+      },
+    });
+    expect(modelVersion).toBe("seedance2.0mini");
+  });
+
   it("passes an explicit video model override to multimodal2video", async () => {
     const dir = tempDir();
     mkdirSync(dir, { recursive: true });
@@ -133,6 +186,7 @@ describe("hotspot digital-human clip generation", () => {
     let modelVersion: string | undefined;
     await generateDigitalHumanClip({
       clip,
+      ...passthroughGlyphs,
       downloadDir: dir,
       approvePaid: true,
       photoPath,
@@ -176,6 +230,7 @@ describe("hotspot digital-human clip generation", () => {
     await expect(
       generateDigitalHumanClip({
         clip,
+        ...passthroughGlyphs,
         downloadDir: dir,
         approvePaid: true,
         cover: async () => path.join(dir, "cover.png"),

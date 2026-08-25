@@ -14,6 +14,8 @@ import {
 import type { HotspotClip } from "../schemas/hotspot";
 import { buildDreaminaVideoPrompt, estimateSpokenDurationSeconds } from "./composeCopy";
 import { generateDreaminaCover } from "./cover";
+import { stripDreaminaAigcBadge } from "./aigcBadge";
+import { burnSpokenCaptions, overlayCoverText } from "./literalOverlay";
 
 const execFileAsync = promisify(execFile);
 const DREAMINA_MAX_AUDIO_SECONDS = 15;
@@ -112,13 +114,17 @@ export type GenerateDigitalHumanClipInput = {
   photoPath?: string;
   audioPath?: string;
   audioTranscript?: string;
+  approvedCoverPath?: string;
   modelVersion?: string;
   cover?: typeof generateDreaminaCover;
+  overlayCover?: typeof overlayCoverText;
+  burnCaptions?: typeof burnSpokenCaptions;
   image2video?: typeof dreaminaImage2Video;
   multimodal?: typeof dreaminaMultimodal2Video;
   queryResult?: typeof dreaminaQueryResult;
   parseSubmitId?: typeof parseDreaminaSubmitId;
   prepareAudio?: typeof prepareDreaminaAudio;
+  stripAigcBadge?: typeof stripDreaminaAigcBadge;
 };
 
 export const generateDigitalHumanClip = async (
@@ -132,6 +138,9 @@ export const generateDigitalHumanClip = async (
   if (input.photoPath && !existsSync(input.photoPath)) {
     throw new Error(`User photo not found: ${input.photoPath}`);
   }
+  if (input.approvedCoverPath && !existsSync(input.approvedCoverPath)) {
+    throw new Error(`Approved identity cover not found: ${input.approvedCoverPath}`);
+  }
 
   const clipDir = input.downloadDir;
   mkdirSync(clipDir, { recursive: true });
@@ -141,12 +150,22 @@ export const generateDigitalHumanClip = async (
   const queryResult = input.queryResult ?? dreaminaQueryResult;
   const parseSubmitId = input.parseSubmitId ?? parseDreaminaSubmitId;
   const prepareAudio = input.prepareAudio ?? prepareDreaminaAudio;
+  const overlayCover = input.overlayCover ?? overlayCoverText;
+  const burnCaptions = input.burnCaptions ?? burnSpokenCaptions;
+  const stripAigcBadge = input.stripAigcBadge ?? stripDreaminaAigcBadge;
 
-  const coverPath = await coverFn({
+  const rawCoverPath = await coverFn({
     clip: input.clip,
     downloadDir: path.join(clipDir, "cover"),
     approvePaid: input.approvePaid,
     photoPath: input.photoPath,
+    approvedCoverPath: input.approvedCoverPath,
+  });
+  const strippedCoverPath = await stripAigcBadge({ filePath: rawCoverPath });
+  const coverPath = await overlayCover({
+    imagePath: strippedCoverPath,
+    clip: input.clip,
+    outputPath: path.join(clipDir, "cover", "cover-lettered.png"),
   });
 
   const identity = Boolean(input.photoPath && input.audioPath);
@@ -173,7 +192,7 @@ export const generateDigitalHumanClip = async (
         audioTranscript: input.audioTranscript,
       }),
       durationSeconds,
-      pollSeconds: 600,
+      pollSeconds: 0,
       ratio: "9:16",
       videoResolution: "720p",
       modelVersion,
@@ -186,14 +205,14 @@ export const generateDigitalHumanClip = async (
       imagePath: coverPath,
       prompt: buildDreaminaVideoPrompt(input.clip),
       durationSeconds,
-      pollSeconds: 600,
+      pollSeconds: 0,
       videoResolution: "720p",
       modelVersion,
     });
   }
 
   assertNotTns(submit.stdout, submit.stderr, input.clip.index);
-  const submitId = parseSubmitId(submit.stdout);
+  const submitId = parseSubmitId(`${submit.stdout}\n${submit.stderr}`);
   if (!submitId) {
     throw new Error(
       `Dreamina ${mode} produced no submit_id for clip ${input.clip.index}. ${clipErrorSnippet(submit.stdout, submit.stderr)}`,
@@ -209,6 +228,13 @@ export const generateDigitalHumanClip = async (
     delayMs: 20_000,
     label: mode,
   });
+  const cleanVideoPath = await stripAigcBadge({ filePath: videoPath });
+  const captionedVideoPath = await burnCaptions({
+    videoPath: cleanVideoPath,
+    spoken: input.clip.spoken,
+    coverPath,
+    outputPath: path.join(clipDir, "final.mp4"),
+  });
 
-  return { video_path: videoPath, cover_path: coverPath };
+  return { video_path: captionedVideoPath, cover_path: coverPath };
 };

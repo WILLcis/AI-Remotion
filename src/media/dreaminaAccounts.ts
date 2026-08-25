@@ -3,6 +3,7 @@ import path from "node:path";
 import {
   dreaminaLogin,
   dreaminaLogout,
+  dreaminaRelogin,
   dreaminaUserCredit,
   parseDreaminaCreditCount,
   parseDreaminaUserId,
@@ -66,6 +67,12 @@ export const saveDreaminaAccounts = (
   writeFileSync(filePath, `${JSON.stringify(store, null, 2)}\n`);
 };
 
+export const findDreaminaAccount = (
+  store: DreaminaAccountsFile,
+  alias: string,
+): DreaminaAccountRecord | undefined =>
+  store.accounts.find((account) => account.alias === alias);
+
 export const rememberDreaminaAccount = (input: {
   alias: string;
   userId?: string;
@@ -76,11 +83,21 @@ export const rememberDreaminaAccount = (input: {
   const alias = assertDreaminaAccountAlias(input.alias);
   const cwd = input.cwd ?? process.cwd();
   const store = loadDreaminaAccounts(cwd);
+  const existing = findDreaminaAccount(store, alias);
+  if (
+    existing?.user_id &&
+    input.userId &&
+    existing.user_id !== input.userId
+  ) {
+    throw new Error(
+      `Dreamina alias ${alias} is bound to user_id ${existing.user_id}, not ${input.userId}. Scan that account, or login --account <new-alias> to register this login.`,
+    );
+  }
   const updatedAt = (input.now ?? new Date()).toISOString();
   const next: DreaminaAccountRecord = {
     alias,
-    user_id: input.userId,
-    last_credit: input.credit,
+    user_id: input.userId ?? existing?.user_id,
+    last_credit: input.credit ?? existing?.last_credit,
     updated_at: updatedAt,
   };
   const others = store.accounts.filter((account) => account.alias !== alias);
@@ -137,6 +154,8 @@ export type DreaminaAccountStatus = {
   ok: boolean;
   account?: string;
   user_id?: string;
+  expected_user_id?: string;
+  mismatch?: boolean;
   credit?: number;
   logged_in: boolean;
   accounts: DreaminaAccountRecord[];
@@ -148,21 +167,28 @@ export const readDreaminaAccountStatus = async (input: {
 }): Promise<DreaminaAccountStatus> => {
   const cwd = input.cwd ?? process.cwd();
   const store = loadDreaminaAccounts(cwd);
+  const expectedUserId = store.current
+    ? findDreaminaAccount(store, store.current)?.user_id
+    : undefined;
   const creditResult = await dreaminaUserCredit(input.options);
   if (creditResult.code !== 0) {
     return {
       ok: false,
       account: store.current,
+      expected_user_id: expectedUserId,
       logged_in: false,
       accounts: store.accounts,
     };
   }
   const userId = parseDreaminaUserId(creditResult.stdout);
   const credit = parseDreaminaCreditCount(creditResult.stdout);
+  const mismatch = Boolean(expectedUserId && userId && expectedUserId !== userId);
   return {
-    ok: true,
+    ok: !mismatch,
     account: store.current,
     user_id: userId,
+    expected_user_id: expectedUserId,
+    mismatch,
     credit,
     logged_in: true,
     accounts: store.accounts,
@@ -183,29 +209,51 @@ export const loginDreaminaAccount = async (input: {
   const alias = assertDreaminaAccountAlias(input.alias);
   const cwd = input.cwd ?? process.cwd();
   const store = loadDreaminaAccounts(cwd);
+  const expectedUserId = findDreaminaAccount(store, alias)?.user_id;
 
-  if (store.current === alias) {
-    const creditResult = await dreaminaUserCredit(input.options);
-    if (creditResult.code === 0) {
-      const userId = parseDreaminaUserId(creditResult.stdout);
-      const credit = parseDreaminaCreditCount(creditResult.stdout);
-      rememberDreaminaAccount({ alias, userId, credit, cwd });
-      return { ok: true, account: alias, user_id: userId, credit, reused: true };
-    }
+  const liveCredit = await dreaminaUserCredit(input.options);
+  const liveUserId =
+    liveCredit.code === 0 ? parseDreaminaUserId(liveCredit.stdout) : undefined;
+  const liveCredits =
+    liveCredit.code === 0
+      ? parseDreaminaCreditCount(liveCredit.stdout)
+      : undefined;
+
+  if (liveUserId && (!expectedUserId || liveUserId === expectedUserId)) {
+    rememberDreaminaAccount({
+      alias,
+      userId: liveUserId,
+      credit: liveCredits,
+      cwd,
+    });
+    return {
+      ok: true,
+      account: alias,
+      user_id: liveUserId,
+      credit: liveCredits,
+      reused: true,
+    };
   }
 
-  if (store.current) {
+  if (liveUserId) {
     const logout = await dreaminaLogout(input.options);
     assertCliOk(logout, "logout");
     clearCurrentDreaminaAccount(cwd);
   }
 
-  const login = await dreaminaLogin(input.options);
-  assertCliOk(login, "login");
+  const auth = expectedUserId
+    ? await dreaminaRelogin(input.options)
+    : await dreaminaLogin(input.options);
+  assertCliOk(auth, expectedUserId ? "relogin" : "login");
   const creditResult = await dreaminaUserCredit(input.options);
   assertCliOk(creditResult, "user_credit");
   const userId = parseDreaminaUserId(creditResult.stdout);
   const credit = parseDreaminaCreditCount(creditResult.stdout);
+  if (expectedUserId && userId && userId !== expectedUserId) {
+    throw new Error(
+      `Dreamina alias ${alias} is bound to user_id ${expectedUserId}, but the scan logged in ${userId}. Scan the bound account, or login --account <new-alias> to register this login.`,
+    );
+  }
   rememberDreaminaAccount({ alias, userId, credit, cwd });
   return { ok: true, account: alias, user_id: userId, credit, reused: false };
 };

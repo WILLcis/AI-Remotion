@@ -33,7 +33,9 @@ FLAG_dreamina_media='{"enabled":true}' npm run media:dreamina -- switch --accoun
 FLAG_dreamina_media='{"enabled":true}' npm run media:dreamina -- logout
 ```
 
-`login` / `switch` 走官方设备码；Agent 要把 `verification_uri` / `user_code` 原样转给人，等命令结束后明确说成功或失败。扫码账号必须是**高级或以上会员**，否则即梦会登录成功但拒绝 CLI（`没有 dreamina_cli 使用权限`）。不要用未开会员的号扫切号链接。别名记在本机 `state/dreamina/accounts.json`（不入库），只含 alias / user_id / 积分，不含 token。出片可选 `--account <alias>`：与当前登录不一致则失败，避免扣错号。
+`login --account <新别名>` 把**当前已登录**的号登记到该别名（不换号）。`switch --account <已有别名>` 必须登上该别名绑定的 `user_id`：对不上就 `logout` + `relogin` 走设备码，扫错号会失败且**不会覆盖**原绑定。不要用 `dreamina login`（会复用当前 OAuth，把错号贴到别名上）。
+
+`login` / `switch` 的设备码（`verification_uri` / `user_code`）要原样转给人，等命令结束后明确说成功或失败。扫码账号必须是**高级或以上会员**，否则即梦会登录成功但拒绝 CLI（`没有 dreamina_cli 使用权限`）。别名记在本机 `state/dreamina/accounts.json`（不入库），只含 alias / user_id / 积分，不含 token。出片可选 `--account <alias>`：与当前登录不一致则失败，避免扣错号。
 
 可选：`AI_REMOTION_DREAMINA_BIN` 指向自定义二进制。Skill 参考 `~/.dreamina_cli/dreamina/SKILL.md`，以 `dreamina -h` 为准。
 
@@ -61,7 +63,7 @@ Job 已选 `generation.service: dreamina` 时，生成命令带 `--generation-se
 
 `text2video` / `image2video` / `multimodal2video` 默认 **`seedance2.0mini`**（720p，4–15 秒）。Fast / VIP 用 `--model_version seedance2.0fast` 或 `seedance2.0_vip`。
 
-数字人封面用 `image2image`（只锁脸）+ `ratio=9:16`，不要 `text2image` 凭空画脸，也不要 ffmpeg 抽帧叠字做封面。
+数字人封面用 `image2image`：默认从过审静帧 `episodes/res/img/dh1-cover.png` 只换人物造型、不要让即梦写字；没有过审封面、或 `--photo`+`--audio` 换人时，才从脸照片锁脸。封面关键词和两行黄字、以及成片字幕，都由本地按口播**原文**叠字（金色行楷 + 黄字黑边 + 宋体字幕），避免即梦错字。不要 `text2image` 凭空画脸。视频模型默认仍是 `seedance2.0mini`。
 
 **Agent 即时口播和定时热点是同一条流水线。** 不要因为用户没开 `hotspot:watch` 就改走 `text2video` 或单图 `multimodal2video`。即时口播用：
 
@@ -72,7 +74,7 @@ npm run media:dreamina -- talking-head \
   --generation-service dreamina
 ```
 
-这条命令内部就是：封面 `image2image`（脸只来自身份照）→ `seedance2.0mini` `multimodal2video --image <封面> --image <照片> --audio <音色样本>`。提示词里 `@Image 1` 是封面第一帧、`@Image 2` 只复制人脸、`@Audio 1` 只当音色、`{口播脚本}` 对口型（参考音频须大于 5 秒，成片最长 15 秒）。可选 `--headline` / `--cover` / `--cover-keyword` / `--tags`；`--photo` + `--audio` 可成对覆盖。不要把样本原句当视频内容，也不要 CosyVoice。发给即梦的封面和视频 `--prompt` 都必须含 **口型匹配** 和字幕要求（`DREAMINA_VIDEO_CAPTION_REQUIREMENT`）。不要 ffmpeg 烧录字幕。定时热点仍走 `video:hotspot --format digital-human`。
+这条命令内部就是：封面 `image2image`（默认从过审静帧锁造型、禁止即梦写字；换人时脸只来自身份照）→ 本地叠封面原文 → `seedance2.0mini` `multimodal2video --image <封面> --image <照片> --audio <音色样本>` → 本地按口播原文叠字幕。提示词里 `@Image 1` 是封面第一帧并保持其服装发型机位、`@Image 2` 只复制人脸、`@Audio 1` 只当音色、`{口播脚本}` 对口型（参考音频须大于 5 秒，成片最长 15 秒）。可选 `--headline` / `--cover` / `--cover-keyword` / `--tags`；`--photo` + `--audio` 可成对覆盖。不要把样本原句当视频内容，也不要 CosyVoice。即梦提示词必须含 **口型匹配**，并 **禁止即梦烧录字幕**（`DREAMINA_VIDEO_CAPTION_REQUIREMENT`）。字形只信本地叠字，不信即梦画出来的汉字。定时热点仍走 `video:hotspot --format digital-human`。
 
 出片后立即发布 Pack（不必 `--i-approve-publish`）。自动发视频号/小红书还要当次「批准RPA」并加 `--i-accept-rpa-risk`，见 [`VIDEO_PUBLISH.md`](./VIDEO_PUBLISH.md)：
 

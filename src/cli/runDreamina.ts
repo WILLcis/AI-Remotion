@@ -34,7 +34,7 @@ const usage = `Usage:
   npm run media:dreamina -- logout
   npm run media:dreamina -- switch --account <alias>
   npm run media:dreamina -- credit
-  npm run media:dreamina -- talking-head --spoken <text> --out <dir> --generation-service dreamina [--account <alias>]
+  npm run media:dreamina -- talking-head --spoken <text> --out <dir> --generation-service dreamina [--account <alias>] [--presenter-prompt <look>]
   npm run media:dreamina -- text2image --prompt <text> --out <dir> --i-approve-paid
   npm run media:dreamina -- image2video --image <path> --out <dir> --i-approve-paid [--prompt <text>]
   npm run media:dreamina -- multimodal2video --image <path> --audio <path> --out <dir> --i-approve-paid [--prompt <text>]
@@ -99,7 +99,7 @@ const main = async (): Promise<void> => {
     await assertDreaminaAvailable();
     const status = await readDreaminaAccountStatus({});
     console.log(JSON.stringify(status, null, 2));
-    if (!status.logged_in) {
+    if (!status.logged_in || status.mismatch || !status.ok) {
       process.exitCode = 1;
     }
     return;
@@ -186,12 +186,14 @@ const main = async (): Promise<void> => {
         "talking-head needs the default hotspot identity (dh1.jpg + dg1.wav) or --photo and --audio together.",
       );
     }
+    const presenterPrompt = getFlagValue(args, "--presenter-prompt");
     const clip = buildTalkingHeadClip({
       spoken,
       headline: getFlagValue(args, "--headline"),
       cover: getFlagValue(args, "--cover"),
       coverKeyword: getFlagValue(args, "--cover-keyword"),
       tags: getFlagValue(args, "--tags"),
+      look: presenterPrompt,
     });
     const generated = await generateDigitalHumanClip({
       clip,
@@ -200,6 +202,10 @@ const main = async (): Promise<void> => {
       photoPath: identity.photo_path,
       audioPath: identity.audio_path,
       audioTranscript: identity.audio_transcript,
+      // A custom look must re-draw the cover from the face photo, not the locked still.
+      approvedCoverPath: presenterPrompt
+        ? undefined
+        : identity.approved_cover_path,
       modelVersion: getFlagValue(args, "--model_version") ?? DEFAULT_DREAMINA_VIDEO_MODEL,
     });
     console.log(JSON.stringify({ ok: true, clip, ...generated }, null, 2));

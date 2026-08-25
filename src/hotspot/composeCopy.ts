@@ -102,6 +102,7 @@ export const buildTalkingHeadClip = (input: {
   cover?: string;
   coverKeyword?: string;
   tags?: string;
+  look?: string;
 }): HotspotClip => {
   const spoken = limitChars(input.spoken.trim(), 180);
   if (!spoken) {
@@ -121,7 +122,8 @@ export const buildTalkingHeadClip = (input: {
     cover: shortenCoverCopy(input.cover?.trim() || firstSentence(spoken)),
     tags: input.tags?.trim() || "#口播",
     spoken,
-    dreamina_prompt: DEFAULT_DREAMINA_PRESENTER_PROMPT,
+    dreamina_prompt:
+      input.look?.trim() || DEFAULT_DREAMINA_PRESENTER_PROMPT,
     sources: [{ title: headline, summary: spoken }],
   };
 };

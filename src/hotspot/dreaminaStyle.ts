@@ -1,13 +1,17 @@
 /**
- * Shared Dreamina prompt fragments. Every hotspot call to Dreamina
- * (cover text2image and clip image2video) must include 口型匹配 + 字幕.
+ * Shared Dreamina prompt fragments. Covers and clips must include 口型匹配.
+ * Glyphs for cover/captions are painted locally from the exact copy; Dreamina must not draw text.
  */
 
 export const DREAMINA_LIPSYNC_REQUIREMENT =
   "口型匹配：嘴唇明显开合、下颌活动，口型必须对准中文口播对白；禁止闭嘴静止，禁止只眨眼不张嘴。";
 
 export const DREAMINA_IDENTITY_REQUIREMENT =
-  "@Image 1 是封面静帧，必须作为视频第一帧，第一帧保留顶部金色书法和下方两行黄字黑边。人物开口说话后，封面两行黄字必须让位给口播字幕，禁止整段视频都叠着封面黄字。@Image 2 只复制人脸五官，禁止复制照片里的衣服、T恤图案、发型、体态、背景。保持同一张脸但明显美颜变年轻：约28到32岁，皮肤光滑透亮，轻度磨皮，法令纹几乎不可见，去掉眼袋和黑眼圈，胡茬淡，禁止沧桑显老、禁止皱纹和眼周细纹。穿深色正装衬衫或西装，禁止T恤。@Audio 1 只控制音色和表达方式，不要继承样本中的原句。";
+  "@Image 1 是封面静帧，必须作为视频第一帧。保持 @Image 1 的人物服装、发型、眼镜、姿势、机位和布光，禁止换成T恤或改发型。禁止重绘或改写画面上已有的汉字，禁止另造字幕或英文。人物开口说话后封面两行黄字必须消失，不要整段视频都叠着封面黄字。@Image 2 只复制人脸五官，禁止复制照片里的衣服、T恤图案、发型、体态、背景。保持同一张脸但明显美颜变年轻：约28到32岁，皮肤光滑透亮，轻度磨皮，法令纹几乎不可见，去掉眼袋和黑眼圈，胡茬淡，禁止沧桑显老、禁止皱纹和眼周细纹。穿深色正装衬衫或西装，禁止T恤。@Audio 1 只控制音色和表达方式，不要继承样本中的原句。";
+
+/** Cover from the approved look still: keep the person, only swap overlay text. */
+export const DREAMINA_COVER_IDENTITY_LOCK_REQUIREMENT =
+  "输入图是已过审的人物形象静帧。必须保持同一人物：同一张脸、同一发型、同一副眼镜、同一深色正装、同一姿势、同一机位、同一布光、同一背景。禁止重画五官，禁止换成T恤，禁止改变年龄或脸型。去掉已有封面字，不要写新字。";
 
 export const DREAMINA_IDENTITY_LIPSYNC_REQUIREMENT =
   "口型匹配：嘴唇对准花括号里的口播对白，不要对准参考音频里的原句；禁止闭嘴静止，禁止只眨眼不张嘴。";
@@ -17,19 +21,10 @@ export const DREAMINA_COVER_LIPSYNC_REQUIREMENT =
   "口型匹配：人物嘴唇自然微启、可见口型，不要紧闭双唇，不要张大嘴喊话。这是封面静帧，为后续口型匹配做第一帧。";
 
 export const DREAMINA_VIDEO_CAPTION_REQUIREMENT =
-  "必须出中英双语口播字幕，禁止无字幕，禁止底部一条黑底白字长条，禁止播放按钮，禁止进度条。字幕位置固定在画面正下方居中（贴近底边安全区），不要贴在胸口，不要左中右下错落飘在半身。字体对齐财经口播参考：中文超大号加粗衬线（宋体/明体），字号明显大于半身字，白字，关键词（数字、涨、AI等）青铜金/橙金色，深色描边加轻投影；英文小号无衬线白字紧贴该句中文正下方，短译、禁止长句、禁止拼写错误。每屏一句中文加一句英文，水平居中。不要挡住脸、嘴、眼镜和手中钢笔。字幕必须与花括号口播逐句一致。";
+  "禁止出字幕，禁止英文，禁止烧录任何汉字、数字、水印、播放按钮、进度条。不要「AI生成」角标。字幕由本地按口播原文叠字，即梦画面里不要写字。";
 
-export const DREAMINA_COVER_TEXT_REQUIREMENT = (
-  keyword: string,
-  line1: string,
-  line2: string,
-): string =>
-  [
-    "必须出封面字，禁止无字封面。",
-    `顶部恰好2到4个汉字「${keyword}」：金色书法大字（笔触、金属质感、轻投影），这是文案重点词，不要写整句，不要挡住脸。`,
-    `下方恰好两行加粗黄字、厚黑描边、无半透明底条，居中偏下，禁止折成三行或四行：第一行「${line1}」；第二行「${line2}」。每行不超过12字。`,
-    "不要播放按钮，不要进度条，不要水印，不要乱码，不要额外英文。",
-  ].join("");
+export const DREAMINA_COVER_NO_TEXT_REQUIREMENT =
+  "禁止任何汉字、英文、数字、标题、字幕、水印、角标。不要写标题字，不要半透明底条。只画人物和背景。封面字由本地按原文叠字。";
 
 export const stripPresenterLook = (presenter: string): string =>
   presenter

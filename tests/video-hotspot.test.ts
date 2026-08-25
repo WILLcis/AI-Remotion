@@ -11,6 +11,7 @@ import {
 } from "../src/hotspot/composeCopy";
 import { formatHotspotMarkdown } from "../src/hotspot/formatPack";
 import {
+  DEFAULT_HOTSPOT_APPROVED_COVER_REL,
   DEFAULT_HOTSPOT_AUDIO_REL,
   DEFAULT_HOTSPOT_PHOTO_REL,
   resolveHotspotIdentity,
@@ -18,7 +19,10 @@ import {
 import { missingHotspotFields, runHotspot } from "../src/hotspot/runHotspot";
 import { listDueScheduledHotspot, listScheduledHotspot } from "../src/hotspot/schedule";
 import { parseDreaminaSubmitId } from "../src/media/dreaminaCli";
-import { hotspotRequestSchema } from "../src/schemas/hotspot";
+import {
+  DEFAULT_DREAMINA_PRESENTER_PROMPT,
+  hotspotRequestSchema,
+} from "../src/schemas/hotspot";
 import items from "./fixtures/hotspot/items.json";
 
 const tempDir = (): string => mkdtempSync(path.join(tmpdir(), "ai-remotion-hotspot-"));
@@ -139,7 +143,7 @@ describe("video hotspot digest", () => {
     );
     expect(result.status).toBe("done");
     expect(called).toBe(false);
-    expect(result.next_action).toMatch(/image2video/);
+    expect(result.next_action).toMatch(/multimodal2video/);
   });
 
   it("queues a daily job without searching yet", async () => {
@@ -209,11 +213,22 @@ describe("video hotspot digest", () => {
     expect(prompt).toContain(`{${spoken}}`);
     expect(prompt).toMatch(/@Image 1 是封面静帧/);
     expect(prompt).toMatch(/必须作为视频第一帧/);
-    expect(prompt).toMatch(/中英双语口播字幕/);
-    expect(prompt).toMatch(/画面正下方居中/);
+    expect(prompt).toMatch(/保持 @Image 1 的人物服装/);
+    expect(prompt).toMatch(/禁止出字幕/);
+    expect(prompt).toMatch(/本地按口播原文叠字/);
+    expect(prompt).toMatch(/AI生成/);
   });
 
-  it("asks Dreamina to speak, lip-sync, and draw Chinese captions in the prompt", () => {
+  it("applies a custom talking-head look instead of the default presenter prompt", () => {
+    const clip = buildTalkingHeadClip({
+      spoken: "宇树科技为什么能赢？一块钱的期权，值三千万。",
+      look: "深炭灰色意式剪裁西装，白色衬衫，深色领带，伦勃朗光，深蓝科技背景。",
+    });
+    expect(clip.dreamina_prompt).toMatch(/深炭灰色意式剪裁西装/);
+    expect(clip.dreamina_prompt).not.toBe(DEFAULT_DREAMINA_PRESENTER_PROMPT);
+  });
+
+  it("asks Dreamina to speak and lip-sync without drawing captions", () => {
     const pack = composeHotspotPack(
       hotspotRequestSchema.parse({
         format: "digital-human",
@@ -226,12 +241,10 @@ describe("video hotspot digest", () => {
     const prompt = buildDreaminaVideoPrompt(clip);
     expect(prompt).toContain(clip.spoken);
     expect(prompt).toMatch(/口型匹配/);
-    expect(prompt).toMatch(/中英双语字幕/);
-    expect(prompt).toMatch(/正下方/);
+    expect(prompt).toMatch(/禁止出字幕/);
     expect(prompt).toMatch(/第一帧/);
-    expect(prompt).not.toMatch(/不要字幕|不要烧录字幕/);
     expect(clip.dreamina_prompt).toMatch(/口型匹配/);
-    expect(clip.dreamina_prompt).toMatch(/字幕/);
+    expect(clip.dreamina_prompt).toMatch(/不要叠加字幕/);
     expect(clip.dreamina_prompt).not.toMatch(/不要修改内容/);
   });
 
@@ -251,6 +264,7 @@ describe("video hotspot digest", () => {
     expect(prompt).toMatch(/@Image 1/);
     expect(prompt).toMatch(/@Image 2/);
     expect(prompt).toMatch(/第一帧/);
+    expect(prompt).toMatch(/保持 @Image 1 的人物服装/);
     expect(prompt).toMatch(/@Audio 1/);
     expect(prompt).toMatch(/口型匹配/);
     expect(prompt).toContain(`{${pack.clips[0]!.spoken}}`);
@@ -307,6 +321,37 @@ describe("video hotspot digest", () => {
     expect(identity.photo_path).toBe(photo);
     expect(identity.audio_path).toBe(audio);
     expect(identity.audio_transcript).toBe("默认音色样本。");
+    expect(identity.approved_cover_path).toBeUndefined();
+  });
+
+  it("locks default covers to the approved identity still when it exists", () => {
+    const dir = tempDir();
+    mkdirSync(path.join(dir, "episodes/res/img"), { recursive: true });
+    mkdirSync(path.join(dir, "episodes/res/audio"), { recursive: true });
+    writeFileSync(path.join(dir, DEFAULT_HOTSPOT_PHOTO_REL), "jpg");
+    writeFileSync(path.join(dir, DEFAULT_HOTSPOT_AUDIO_REL), "wav");
+    const cover = path.join(dir, DEFAULT_HOTSPOT_APPROVED_COVER_REL);
+    writeFileSync(cover, "png");
+    const identity = resolveHotspotIdentity({ cwd: dir, applyDefault: true });
+    expect(identity.approved_cover_path).toBe(cover);
+  });
+
+  it("does not reuse the approved cover when photo and audio are overridden", () => {
+    const dir = tempDir();
+    mkdirSync(path.join(dir, "episodes/res/img"), { recursive: true });
+    writeFileSync(path.join(dir, DEFAULT_HOTSPOT_APPROVED_COVER_REL), "png");
+    const photo = path.join(dir, "other.jpg");
+    const audio = path.join(dir, "other.wav");
+    writeFileSync(photo, "jpg");
+    writeFileSync(audio, "wav");
+    expect(
+      resolveHotspotIdentity({
+        cwd: dir,
+        photoPath: photo,
+        audioPath: audio,
+        applyDefault: true,
+      }).approved_cover_path,
+    ).toBeUndefined();
   });
 
   it("does not invent a default identity when the local files are missing", () => {

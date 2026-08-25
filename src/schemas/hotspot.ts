@@ -30,6 +30,7 @@ export const hotspotRequestSchema = z
     photo_path: z.string().trim().min(1).optional(),
     audio_path: z.string().trim().min(1).optional(),
     audio_transcript: z.string().trim().min(1).optional(),
+    approved_cover_path: z.string().trim().min(1).optional(),
     schedule_at: z.union([z.string().min(1), z.null()]).optional(),
     repeat: hotspotRepeatSchema.default("none"),
     daily_time: z
@@ -62,6 +63,13 @@ export const hotspotRequestSchema = z
         code: "custom",
         message: "photo_path and audio_path are only valid for digital-human",
         path: ["photo_path"],
+      });
+    }
+    if (request.approved_cover_path && request.format !== "digital-human") {
+      context.addIssue({
+        code: "custom",
+        message: "approved_cover_path is only valid for digital-human",
+        path: ["approved_cover_path"],
       });
     }
   });
@@ -118,6 +126,6 @@ export const hotspotResultSchema = z
 
 export type HotspotResult = z.infer<typeof hotspotResultSchema>;
 
-/** Default digital-human look. Lip-sync and captions are required on every Dreamina call. */
+/** Default digital-human look. Lip-sync is required; burned-in captions are not. */
 export const DEFAULT_DREAMINA_PRESENTER_PROMPT =
-  "28到32岁职业男性，面相年轻且明显美颜，皮肤光滑透亮，干练黑色短发向后梳起，戴无边框眼镜，坐在办公椅上微微侧身，一手转钢笔，表情不屑中带嘲讽，背后是书架和装饰画，左暖右冷分层布光，半身镜头，面部清晰，禁止沧桑显老，人体结构正常，动作流畅，画面稳定，正在对镜头用中文说话，口型匹配，嘴唇明显开合，口型跟随对白，下颌活动，不要闭嘴静止，必须叠加中英双语字幕，无畸变，4K高清，电影感。";
+  "28到32岁职业男性，面相年轻且明显美颜，皮肤光滑透亮，干练黑色短发向后梳起，戴无边框眼镜，坐在办公椅上微微侧身，一手转钢笔，表情不屑中带嘲讽，背后是书架和装饰画，左暖右冷分层布光，半身镜头，面部清晰，禁止沧桑显老，人体结构正常，动作流畅，画面稳定，正在对镜头用中文说话，口型匹配，嘴唇明显开合，口型跟随对白，下颌活动，不要闭嘴静止，不要叠加字幕，无畸变，4K高清，电影感。";

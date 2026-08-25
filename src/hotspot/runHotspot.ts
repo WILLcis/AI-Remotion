@@ -28,6 +28,7 @@ export type HotspotGenerateVideo = (input: {
   photo_path?: string;
   audio_path?: string;
   audio_transcript?: string;
+  approved_cover_path?: string;
 }) => Promise<{ video_path: string; cover_path?: string }>;
 
 export type HotspotPublishVideo = (input: {
@@ -219,7 +220,7 @@ export const runHotspot = async (
       generated_videos: [],
       publish_results: [],
       next_action:
-        "Digital-human pack is ready. Next: Dreamina text2image cover then image2video (lip-sync + captions in the prompt), then video:publish --platform all --generation-service dreamina.",
+        "Digital-human pack is ready. Next: Dreamina cover (no text) then multimodal2video (lip-sync, no burned captions), local exact-glyph overlay, then video:publish --platform all --generation-service dreamina.",
     });
   }
 
@@ -265,6 +266,7 @@ export const runHotspot = async (
         photo_path: request.photo_path,
         audio_path: request.audio_path,
         audio_transcript: request.audio_transcript,
+        approved_cover_path: request.approved_cover_path,
       });
       generatedVideos.push(generated.video_path);
       if (options.publishVideo) {
