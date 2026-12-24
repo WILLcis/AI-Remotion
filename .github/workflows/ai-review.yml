@@ -76,7 +76,9 @@ jobs:
           prompt_file: ${{ steps.prepare.outputs.prompt_file }}
           claude_args: ${{ vars.CLAUDE_MODEL != '' && format('--max-turns 8 --model {0}', vars.CLAUDE_MODEL) || '--max-turns 8' }}
       - name: Enforce Pass 1
-        run: node scripts/claude_review_finish.js --pass quality --execution-file "${{ steps.claude.outputs.execution_file }}"
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: node scripts/claude_review_finish.js --pass quality --execution-file "$EXECUTION_FILE"
 
   security:
     needs: changes
